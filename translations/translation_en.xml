@@ -10,6 +10,10 @@
         <e k="cropRotation_hud_fieldInfo_good" v="Good"/>
         <e k="cropRotation_hud_fieldInfo_ok" v="Ok"/>
         <e k="cropRotation_hud_fieldInfo_bad" v="Bad"/>
+        <e k="cropRotation_hud_fieldInfo_ridges" v="Ridges"/>
+        <e k="cropRotation_hud_fieldInfo_ridges_notRequired" v="not required"/>
+        <e k="cropRotation_hud_fieldInfo_ridges_ok" v="ok"/>
+        <e k="cropRotation_hud_fieldInfo_ridges_missing" v="missing"/>
         <!-- planner gui -->
         <e k="cropRotation_gui_planner_title" v="Crop Rotation Planner" />
         <e k="cropRotation_gui_planner_defaultPlanName" v="Rotation %s" />
