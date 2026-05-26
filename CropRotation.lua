@@ -11,6 +11,9 @@ CropRotation = {
     DEBUG = false,
     EXPERIMENTAL = {
         NEW_PLANNER = false
+    },
+    ROOT_CROP_NAMES = {
+        POTATO = true, BEETROOT = true, CARROT = true, PARSNIP = true
     }
 }
 
@@ -194,6 +197,7 @@ function CropRotation:loadMap(filename)
     g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
 
     if g_modIsLoaded[CropRotation.PrecisionFarming] then -- extend PlayerHUDUpdater with crop rotation info
+        self.ridgeValue = g_currentMission.fieldGroundSystem:getFieldGroundValueByName("RIDGE")
         local pfModule = FS22_precisionFarming.g_precisionFarming
         if pfModule ~= nil then
             pfModule.fieldInfoDisplayExtension:addFieldInfo(
@@ -813,6 +817,14 @@ function CropRotation:updateFieldInfoDisplay(fieldInfo, startWorldX, startWorldZ
     -- update for PF's yieldChangeFunc (above)
     fieldInfo.crFactor = cropRotation:getRotationYieldMultiplier(prevIndex, lastIndex, currentIndex)
 
+    if CropRotation.ROOT_CROP_NAMES[fruitType.name:upper()] then
+        local cx = (startWorldX + widthWorldX + heightWorldX) / 3
+        local cz = (startWorldZ + widthWorldZ + heightWorldZ) / 3
+        local _, _, gt = FSDensityMapUtil.getFieldDataAtWorldPosition(cx, 0, cz)
+        fieldInfo.crFactor = fieldInfo.crFactor + ((gt == cropRotation.ridgeValue) and 0.05 or -0.15)
+        --log(string.format("[CRP_RIDGE]: gt==ridgeValue? %s", (gt == cropRotation.ridgeValue)))
+    end
+
     local value = string.format("%d %%", math.floor(100.0 * fieldInfo.crFactor + 0.1))
     local level = CropRotation.getLevelByCrFactor(fieldInfo.crFactor)
     local color = isColorBlindMode and CropRotation.COLORS[level].colorBlind or CropRotation.COLORS[level].color
@@ -948,6 +960,13 @@ function CropRotation.inj_densityMapUtil_cutFruitArea(superFunc, fruitIndex, sta
         cropRotation.modifiers.r1.modifier:executeSet(fruitIndex, fruitFilter, filterH) -- current
         cropRotation.modifiers.fallow.modifier:executeSet(1, fruitFilter, filterH)
         cropRotation.modifiers.harvest.modifier:executeSet(1, fruitFilter, filterH)
+    end
+
+    if g_modIsLoaded[cropRotation.PrecisionFarming] and CropRotation.ROOT_CROP_NAMES[desc.name:upper()] then
+        local cx = (startWorldX + widthWorldX + heightWorldX) / 3
+        local cz = (startWorldZ + widthWorldZ + heightWorldZ) / 3
+        local _, _, gt = FSDensityMapUtil.getFieldDataAtWorldPosition(cx, 0, cz)
+        yieldMultiplier = yieldMultiplier + ((gt == cropRotation.ridgeValue) and 0.05 or -0.15)
     end
 
     return applyYieldMultiplier(
