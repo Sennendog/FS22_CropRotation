@@ -11,6 +11,9 @@ CropRotation = {
     DEBUG = false,
     EXPERIMENTAL = {
         NEW_PLANNER = false
+    },
+    ROOT_CROP_NAMES = {
+        POTATO = true, BEETROOT = true, CARROT = true, PARSNIP = true
     }
 }
 
@@ -116,6 +119,8 @@ function CropRotation:initCache()
     self.cache.fieldInfoDisplay.previousTitle = g_i18n:getText("cropRotation_hud_fieldInfo_previous")
     self.cache.fieldInfoDisplay.previousFallow = g_i18n:getText("cropRotation_fallow")
 
+    self.cache.fieldInfoDisplay.ridgesTitle = g_i18n:getText("cropRotation_hud_fieldInfo_ridges")
+
     self.cache.fieldInfoDisplay.currentTypeIndex = FruitType.UNKNOWN
     self.cache.fieldInfoDisplay.currentFruitState = 0
 
@@ -194,6 +199,7 @@ function CropRotation:loadMap(filename)
     g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, self.onPeriodChanged, self)
 
     if g_modIsLoaded[CropRotation.PrecisionFarming] then -- extend PlayerHUDUpdater with crop rotation info
+        self.ridgeValue = g_currentMission.fieldGroundSystem:getFieldGroundValueByName("RIDGE")
         local pfModule = FS22_precisionFarming.g_precisionFarming
         if pfModule ~= nil then
             pfModule.fieldInfoDisplayExtension:addFieldInfo(
@@ -208,6 +214,13 @@ function CropRotation:loadMap(filename)
                 self,
                 self.updateFieldInfoDisplayPreviousCrops,
                 5, -- prio
+                nil) -- no yield change
+
+            pfModule.fieldInfoDisplayExtension:addFieldInfo(
+                self.cache.fieldInfoDisplay.ridgesTitle,
+                self,
+                self.updateFieldInfoDisplayRidges,
+                6, -- prio
                 nil) -- no yield change
         end
 
@@ -813,6 +826,14 @@ function CropRotation:updateFieldInfoDisplay(fieldInfo, startWorldX, startWorldZ
     -- update for PF's yieldChangeFunc (above)
     fieldInfo.crFactor = cropRotation:getRotationYieldMultiplier(prevIndex, lastIndex, currentIndex)
 
+    if CropRotation.ROOT_CROP_NAMES[fruitType.name:upper()] then
+        local cx = (startWorldX + widthWorldX + heightWorldX) / 3
+        local cz = (startWorldZ + widthWorldZ + heightWorldZ) / 3
+        local _, _, gt = FSDensityMapUtil.getFieldDataAtWorldPosition(cx, 0, cz)
+        fieldInfo.crFactor = fieldInfo.crFactor + ((gt == cropRotation.ridgeValue) and 0.05 or -0.15)
+        --log(string.format("[CRP_RIDGE]: gt==ridgeValue? %s", (gt == cropRotation.ridgeValue)))
+    end
+
     local value = string.format("%d %%", math.floor(100.0 * fieldInfo.crFactor + 0.1))
     local level = CropRotation.getLevelByCrFactor(fieldInfo.crFactor)
     local color = isColorBlindMode and CropRotation.COLORS[level].colorBlind or CropRotation.COLORS[level].color
@@ -839,6 +860,41 @@ function CropRotation:updateFieldInfoDisplayPreviousCrops(fieldInfo, startWorldX
     end
 
     return string.format("%s | %s", cropRotation:getFruitTitle(last), cropRotation:getFruitTitle(prev))
+end
+
+function CropRotation:updateFieldInfoDisplayRidges(fieldInfo, startWorldX, startWorldZ, widthWorldX, widthWorldZ, heightWorldX, heightWorldZ, isColorBlindMode)
+    if g_farmlandManager:getOwnerIdAtWorldPosition(startWorldX, startWorldZ) ~= g_currentMission.player.farmId then
+        return nil
+    end
+
+    local cropRotation = g_cropRotation
+    assert(cropRotation ~= nil)
+
+    local currentIndex = cropRotation.cache.fieldInfoDisplay.currentTypeIndex
+    if FruitType.UNKNOWN == currentIndex then
+        return nil
+    end
+
+    local fruitType = g_fruitTypeManager:getFruitTypeByIndex(currentIndex)
+    if fruitType.cutState == cropRotation.cache.fieldInfoDisplay.currentFruitState then
+        return nil
+    end
+
+    if not CropRotation.ROOT_CROP_NAMES[fruitType.name:upper()] then
+        return g_i18n:getText("cropRotation_hud_fieldInfo_ridges_notRequired"), {1, 1, 1, 1}
+    end
+
+    local cx = (startWorldX + widthWorldX + heightWorldX) / 3
+    local cz = (startWorldZ + widthWorldZ + heightWorldZ) / 3
+    local _, _, gt = FSDensityMapUtil.getFieldDataAtWorldPosition(cx, 0, cz)
+
+    if gt == cropRotation.ridgeValue then
+        return g_i18n:getText("cropRotation_hud_fieldInfo_ridges_ok"),
+               isColorBlindMode and CropRotation.COLORS[2].colorBlind or CropRotation.COLORS[2].color
+    end
+
+    return g_i18n:getText("cropRotation_hud_fieldInfo_ridges_missing"),
+           isColorBlindMode and CropRotation.COLORS[6].colorBlind or CropRotation.COLORS[6].color
 end
 
 ------------------------------------------------
@@ -948,6 +1004,13 @@ function CropRotation.inj_densityMapUtil_cutFruitArea(superFunc, fruitIndex, sta
         cropRotation.modifiers.r1.modifier:executeSet(fruitIndex, fruitFilter, filterH) -- current
         cropRotation.modifiers.fallow.modifier:executeSet(1, fruitFilter, filterH)
         cropRotation.modifiers.harvest.modifier:executeSet(1, fruitFilter, filterH)
+    end
+
+    if g_modIsLoaded[cropRotation.PrecisionFarming] and CropRotation.ROOT_CROP_NAMES[desc.name:upper()] then
+        local cx = (startWorldX + widthWorldX + heightWorldX) / 3
+        local cz = (startWorldZ + widthWorldZ + heightWorldZ) / 3
+        local _, _, gt = FSDensityMapUtil.getFieldDataAtWorldPosition(cx, 0, cz)
+        yieldMultiplier = yieldMultiplier + ((gt == cropRotation.ridgeValue) and 0.05 or -0.15)
     end
 
     return applyYieldMultiplier(
