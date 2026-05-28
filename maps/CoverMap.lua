@@ -100,6 +100,9 @@ function CoverMap:loadFromXML(xmlFile, key, baseDirectory, configFileName, mapFi
 
     self.modifiers = modifiers
 
+    -- link to global soilMap instance provided by CropRotation (or fallback)
+    self.soilMap = self.crModule.soilMap
+
     return true
 end
 

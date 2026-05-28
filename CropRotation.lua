@@ -24,6 +24,7 @@ source(CropRotation.MOD_DIRECTORY .. "CropRotationSettings.lua")
 source(CropRotation.MOD_DIRECTORY .. "maps/ValueMap.lua")
 source(CropRotation.MOD_DIRECTORY .. "maps/CoverMap.lua") -- TODO: cover fallow and harvest bits here (write converter)
 source(CropRotation.MOD_DIRECTORY .. "maps/YieldMap.lua") -- TODO: two instances for R-1 and R-2
+source(CropRotation.MOD_DIRECTORY .. "maps/PrecisionFarmingFallback.lua") -- fallback for precision farming interfaces
 
 
 if CropRotation.EXPERIMENTAL.NEW_PLANNER then
@@ -61,6 +62,12 @@ function CropRotation.new(customMt)
     self:registerValueMap(YieldMap.new(self, 'n1'))
     self:registerValueMap(YieldMap.new(self, 'n2'))
 
+    -- convenience aliases expected by the menu/frame code
+    -- registerValueMap sets self[object.name] = object (e.g. self.crCoverMap)
+    self.coverMap = self.crCoverMap
+    -- prefer the first yield map as `yieldMap`
+    self.yieldMap = self.crYieldMap_n1 or self.crYieldMap_n2
+
     self.firstTimeRun = false
     self.firstTimeRunDelay = 2000
     -- self.isNewSavegame = true
@@ -71,6 +78,20 @@ function CropRotation.new(customMt)
 
     self.data = CropRotationData:new(self) -- static and dynamic crop data
     self.planner = CropRotationPlanner:new(self) -- planner data storage
+
+    -- Precision Farming hooks: either use real module or fallback stubs
+    if g_modIsLoaded[CropRotation.PrecisionFarming] and FS22_precisionFarming ~= nil and FS22_precisionFarming.g_precisionFarming ~= nil then
+        local pf = FS22_precisionFarming.g_precisionFarming
+        -- try to reference commonly used submodules if present
+        self.soilMap = pf.pHMap or pf.soilMap
+        self.farmlandStatistics = pf.farmlandStatistics
+        self.environmentalScore = pf.environmentalScore
+    else
+        -- instantiate lightweight fallbacks so UI and maps can call safely
+        self.soilMap = SoilMap.new(self)
+        self.farmlandStatistics = FarmlandStatistics.new(self)
+        self.environmentalScore = EnvironmentalScore.new(self)
+    end
 
     return self
 end
@@ -331,6 +352,13 @@ function CropRotation:loadFromItemsXML(xmlFile, key)
     -- self.farmlandStatistics:loadFromItemsXML(xmlFile, key)
     -- self.additionalFieldBuyInfo:loadFromItemsXML(xmlFile, key)
     -- self.environmentalScore:loadFromItemsXML(xmlFile, key)
+    if self.farmlandStatistics ~= nil and self.farmlandStatistics.loadFromItemsXML ~= nil then
+        self.farmlandStatistics:loadFromItemsXML(xmlFile, key)
+    end
+
+    if self.environmentalScore ~= nil and self.environmentalScore.loadFromItemsXML ~= nil then
+        self.environmentalScore:loadFromItemsXML(xmlFile, key)
+    end
 end
 
 function CropRotation:saveToXMLFile(xmlFile, key, usedModNames)
@@ -345,6 +373,13 @@ function CropRotation:saveToXMLFile(xmlFile, key, usedModNames)
     -- self.farmlandStatistics:saveToXMLFile(xmlFile, key, usedModNames)
     -- self.additionalFieldBuyInfo:saveToXMLFile(xmlFile, key, usedModNames)
     -- self.environmentalScore:saveToXMLFile(xmlFile, key, usedModNames)
+    if self.farmlandStatistics ~= nil and self.farmlandStatistics.saveToXMLFile ~= nil then
+        self.farmlandStatistics:saveToXMLFile(xmlFile, key, usedModNames)
+    end
+
+    if self.environmentalScore ~= nil and self.environmentalScore.saveToXMLFile ~= nil then
+        self.environmentalScore:saveToXMLFile(xmlFile, key, usedModNames)
+    end
 end
 
 function CropRotation:addSetting(...)
