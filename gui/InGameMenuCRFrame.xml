@@ -238,6 +238,54 @@
         </GuiElement>
     </GuiElement>
 
+        <!-- Basic Planner UI (Phase 2) -->
+        <GuiElement type="bitmap" profile="ingameMenuPrecisionFarmingPlannerBackground" id="plannerWindow">
+            <GuiElement type="text" profile="ingameMenuPrecisionFarmingLabHeader" text="$l10n_ui_planner" />
+
+            <GuiElement type="multiTextOption" profile="ingameMenuMapOverviewSelector" id="plannerFarmlandSelector" onClick="onClickPlannerSelector">
+                <GuiElement type="button" profile="multiTextOptionLeft" />
+                <GuiElement type="button" profile="multiTextOptionRight"/>
+                <GuiElement type="text"   profile="multiTextOptionText" textMaxWidth="184px" />
+                <GuiElement type="bitmap" profile="multiTextOptionBg" size="224px 48px" />
+            </GuiElement>
+
+            <GuiElement type="text" profile="ingameMenuPrecisionFarmingSmallInfo" id="plannerPlanNameText" text="" />
+
+            <GuiElement type="empty" profile="ingameMenuPrecisionFarmingPlannerContents">
+                <GuiElement type="boxLayout" profile="ingameMenuPrecisionFarmingPlannerRow">
+                    <GuiElement type="button" profile="ingameMenuPrecisionFarmingPlannerCropButton" id="cropSlotButton[1]" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropText" id="cropSlotText[1]" text="--" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropFactor" id="cropSlotFactor[1]" text="" />
+                </GuiElement>
+
+                <GuiElement type="boxLayout" profile="ingameMenuPrecisionFarmingPlannerRow">
+                    <GuiElement type="button" profile="ingameMenuPrecisionFarmingPlannerCropButton" id="cropSlotButton[2]" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropText" id="cropSlotText[2]" text="--" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropFactor" id="cropSlotFactor[2]" text="" />
+                </GuiElement>
+
+                <GuiElement type="boxLayout" profile="ingameMenuPrecisionFarmingPlannerRow">
+                    <GuiElement type="button" profile="ingameMenuPrecisionFarmingPlannerCropButton" id="cropSlotButton[3]" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropText" id="cropSlotText[3]" text="--" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropFactor" id="cropSlotFactor[3]" text="" />
+                </GuiElement>
+
+                <GuiElement type="boxLayout" profile="ingameMenuPrecisionFarmingPlannerRow">
+                    <GuiElement type="button" profile="ingameMenuPrecisionFarmingPlannerCropButton" id="cropSlotButton[4]" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropText" id="cropSlotText[4]" text="--" />
+                    <GuiElement type="text" profile="ingameMenuPrecisionFarmingPlannerCropFactor" id="cropSlotFactor[4]" text="" />
+                </GuiElement>
+            </GuiElement>
+
+            <GuiElement type="flowLayout" profile="buttonBoxDockedOnScreen">
+                <GuiElement type="button" profile="buttonPrimary" id="buttonSavePlan" text="$l10n_ui_save" onClick="onClickSavePlan"/>
+                <GuiElement type="button" profile="buttonPrimaryAlt" id="buttonDeletePlan" text="$l10n_ui_delete" onClick="onClickDeletePlan"/>
+                <GuiElement type="button" profile="buttonSecondary" id="buttonResetPlan" text="$l10n_ui_reset" onClick="onClickResetPlan"/>
+            </GuiElement>
+
+            <GuiElement type="text" profile="ingameMenuPrecisionFarmingSmallInfo" id="rotationFactorText" text="" />
+        </GuiElement>
+
     <!-- gradient background -->
     <GuiElement type="bitmap" profile="ingameMenuMapButtonsBackground" />
 

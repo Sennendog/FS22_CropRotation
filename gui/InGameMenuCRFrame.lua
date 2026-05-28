@@ -55,6 +55,15 @@ InGameMenuCRFrame.CONTROLS = {
     "envScoreInfoText",
     "buttonAdditionalFunc",
     "buttonSelectIngame"
+    ,"plannerFarmlandSelector",
+    "plannerPlanNameText",
+    "cropSlotButton",
+    "cropSlotText",
+    "cropSlotFactor",
+    "buttonSavePlan",
+    "buttonDeletePlan",
+    "buttonResetPlan",
+    "rotationFactorText"
 }
 InGameMenuCRFrame.INPUT_CONTEXT_NAME = "MENU_CR"
 InGameMenuCRFrame.MOD_NAME = g_currentModName
@@ -122,6 +131,19 @@ function InGameMenuCRFrame:loadPlannerState()
 
     self.currentPlannerPlans = plans
     self.currentPlannerSelection = plans[1]
+    self.currentPlannerSelectionIndex = 1
+
+    -- populate planner selector if available
+    if self.plannerFarmlandSelector ~= nil then
+        local names = {}
+        for i, p in pairs(plans) do
+            table.insert(names, p.name or ("Plan " .. tostring(i)))
+        end
+        self.plannerFarmlandSelector:setTexts(names)
+        self.plannerFarmlandSelector:setState(1)
+    end
+
+    self:updatePlannerUI()
 end
 
 function InGameMenuCRFrame:onGuiSetupFinished()
@@ -132,6 +154,40 @@ function InGameMenuCRFrame:onGuiSetupFinished()
     self.zoomText = g_i18n:getText(InGameMenuCRFrame.L10N_SYMBOL.INPUT_ZOOM_MAP)
     self.moveCursorText = g_i18n:getText(InGameMenuCRFrame.L10N_SYMBOL.INPUT_MOVE_CURSOR)
     self.panMapText = g_i18n:getText(InGameMenuCRFrame.L10N_SYMBOL.INPUT_PAN_MAP)
+
+    -- Planner UI callbacks (Phase 2 basic wiring)
+    if self.plannerFarmlandSelector ~= nil then
+        function self.plannerFarmlandSelector.onClickCallback(state)
+            self:onClickPlannerSelector(state)
+        end
+    end
+
+    if self.cropSlotButton ~= nil then
+        for i, btn in pairs(self.cropSlotButton) do
+            btn.index = i
+            function btn.onClickCallback()
+                self:onClickCropSlot(i)
+            end
+        end
+    end
+
+    if self.buttonSavePlan ~= nil then
+        function self.buttonSavePlan.onClickCallback()
+            self:onClickSavePlan()
+        end
+    end
+
+    if self.buttonDeletePlan ~= nil then
+        function self.buttonDeletePlan.onClickCallback()
+            self:onClickDeletePlan()
+        end
+    end
+
+    if self.buttonResetPlan ~= nil then
+        function self.buttonResetPlan.onClickCallback()
+            self:onClickResetPlan()
+        end
+    end
 end
 
 function InGameMenuCRFrame:delete()
@@ -717,6 +773,146 @@ function InGameMenuCRFrame:onClickAdditionalFuncButton()
     if not usedEvent and self.lastInputHelpMode == GS_INPUT_HELP_MODE_GAMEPAD then
         self:setEnvironmentalScoreWindowState()
     end
+end
+
+----------------------
+-- Planner UI helpers (Phase 2)
+----------------------
+
+function InGameMenuCRFrame:updatePlannerUI()
+    if self.currentPlannerSelection == nil then
+        if self.plannerPlanNameText ~= nil then
+            self.plannerPlanNameText:setText("")
+        end
+        return
+    end
+
+    local plan = self.currentPlannerSelection
+
+    if self.plannerPlanNameText ~= nil then
+        self.plannerPlanNameText:setText(plan.name or "")
+    end
+
+    -- show up to 4 crop slots
+    for i = 1, 4 do
+        local cropIndex = (plan.crops and plan.crops[i]) or 0
+        if self.cropSlotText and self.cropSlotText[i] then
+            self.cropSlotText[i]:setText(self:getCropDisplayName(cropIndex))
+        end
+    end
+
+    -- compute rotation multipliers if possible
+    local inputs = {}
+    for i = 1, 4 do
+        local ci = (plan.crops and plan.crops[i]) or FruitType.UNKNOWN
+        table.insert(inputs, ci)
+    end
+
+    local multipliers = self.cropRotation:getRotationPlannerYieldMultipliers(inputs)
+    local total = ""
+    if multipliers and #multipliers > 0 then
+        total = string.format("%.2f", multipliers[1])
+    end
+
+    if self.rotationFactorText ~= nil then
+        self.rotationFactorText:setText(g_i18n:getText("cropRotation_rotationFactor") .. ": " .. total)
+    end
+end
+
+function InGameMenuCRFrame:onClickPlannerSelector(state)
+    if self.currentPlannerPlans == nil then
+        return
+    end
+
+    local plan = self.currentPlannerPlans[state]
+    if plan ~= nil then
+        self.currentPlannerSelection = plan
+        self.currentPlannerSelectionIndex = state
+        self:updatePlannerUI()
+    end
+end
+
+function InGameMenuCRFrame:onClickCropSlot(index)
+    if self.currentPlannerSelection == nil then
+        return
+    end
+
+    local plan = self.currentPlannerSelection
+    plan.crops = plan.crops or {}
+
+    local numFruits = #g_fruitTypeManager:getFruitTypes()
+    local cur = plan.crops[index] or 0
+
+    if cur >= numFruits then
+        cur = 0
+    else
+        cur = cur + 1
+    end
+
+    plan.crops[index] = cur
+
+    -- update temp UI; not yet persisted until Save
+    self:updatePlannerUI()
+end
+
+function InGameMenuCRFrame:onClickSavePlan()
+    if self.planner == nil or self.currentPlannerSelection == nil then
+        return
+    end
+
+    local plan = self.currentPlannerSelection
+    local farmlandId = plan.farmlandId or 0
+
+    -- if planner already has a plan for this farmland, update, otherwise create
+    local existing = self.planner:select(farmlandId)
+    if existing ~= nil then
+        self.planner:update(farmlandId, plan.crops)
+    else
+        self.planner:create(plan.name or "Plan", farmlandId, plan.crops)
+    end
+
+    -- refresh state
+    self:loadPlannerState()
+end
+
+function InGameMenuCRFrame:onClickDeletePlan()
+    if self.planner == nil or self.currentPlannerSelection == nil then
+        return
+    end
+
+    local farmlandId = self.currentPlannerSelection.farmlandId or 0
+    self.planner:delete(farmlandId)
+    self:loadPlannerState()
+end
+
+function InGameMenuCRFrame:onClickResetPlan()
+    if self.planner == nil or self.currentPlannerSelection == nil then
+        return
+    end
+
+    local plan = self.currentPlannerSelection
+    plan.crops = {}
+    if plan.farmlandId ~= nil then
+        self.planner:update(plan.farmlandId, plan.crops)
+    end
+    self:updatePlannerUI()
+end
+
+function InGameMenuCRFrame:getCropDisplayName(cropIndex)
+    if cropIndex == nil then
+        return "--"
+    end
+
+    if cropIndex == 0 then
+        return g_i18n:getText("cropRotation_fallow")
+    end
+
+    local desc = g_fruitTypeManager:getFruitTypeByIndex(cropIndex)
+    if desc ~= nil then
+        return desc.fillType.title
+    end
+
+    return "--"
 end
 
 InGameMenuCRFrame.GLYPH_TEXT_SIZE = 20
