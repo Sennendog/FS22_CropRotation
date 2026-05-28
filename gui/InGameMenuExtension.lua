@@ -107,6 +107,10 @@ function InGameMenuExtension:overwriteGameFunctions(crModule)
 	self.inGameMenuCRFrame = g_gui:resolveFrameReference(inGameMenu.pageCR)
 	local inGameMenuCRFrame = self.inGameMenuCRFrame
 
+	if g_cropRotation ~= nil and g_cropRotation.planner ~= nil then
+		self.inGameMenuCRFrame:setPlanner(g_cropRotation.planner)
+	end
+
 	crModule:overwriteGameFunction(InGameMenu, "setInGameMap", function (superFunc, self, inGameMap)
 		inGameMenuCRFrame:setInGameMap(inGameMap)
 		superFunc(self, inGameMap)
@@ -156,7 +160,7 @@ function InGameMenuExtension:overwriteGameFunctions(crModule)
 end
 
 if g_gui ~= nil then
-	local frameController = InGameMenuCRFrame.new(nil, g_messageCenter, g_i18n, g_inputBinding, g_inputDisplayManager, g_farmlandManager, g_farmManager)
+	local frameController = InGameMenuCRFrame.new(nil, g_messageCenter, g_i18n, g_inputBinding, g_inputDisplayManager, g_farmlandManager, g_farmManager, g_cropRotation ~= nil and g_cropRotation.planner or nil)
 
 	g_gui:loadGui(InGameMenuExtension.MOD_DIR .. "gui/InGameMenuCRFrame.xml", "CRFrame", frameController, true)
 end

@@ -63,7 +63,7 @@ InGameMenuCRFrame.BUTTON_FRAME_SIDE = GuiElement.FRAME_RIGHT
 local function NO_CALLBACK()
 end
 
-function InGameMenuCRFrame.new(subclass_mt, messageCenter, l10n, inputManager, inputDisplayManager, farmlandManager, farmManager)
+function InGameMenuCRFrame.new(subclass_mt, messageCenter, l10n, inputManager, inputDisplayManager, farmlandManager, farmManager, planner)
     local self = TabbedMenuFrameElement.new(nil, subclass_mt or InGameMenuCRFrame_mt)
 
     self:registerControls(InGameMenuCRFrame.CONTROLS)
@@ -87,6 +87,7 @@ function InGameMenuCRFrame.new(subclass_mt, messageCenter, l10n, inputManager, i
     self.needsSolidBackground = true
     self.cropRotation = g_cropRotation
     self.activeValueMapIndex = 1
+    self.planner = planner
 
     return self
 end
@@ -98,6 +99,29 @@ function InGameMenuCRFrame:copyAttributes(src)
     self.farmlandManager = src.farmlandManager
     self.farmManager = src.farmManager
     self.onClickBackCallback = src.onClickBackCallback or NO_CALLBACK
+    self.planner = src.planner
+end
+
+function InGameMenuCRFrame:setPlanner(planner)
+    self.planner = planner
+
+    if self.isOpen then
+        self:loadPlannerState()
+    end
+end
+
+function InGameMenuCRFrame:loadPlannerState()
+    if self.planner == nil then
+        return
+    end
+
+    local plans = self.planner:fetch()
+    if plans == nil or next(plans) == nil then
+        return
+    end
+
+    self.currentPlannerPlans = plans
+    self.currentPlannerSelection = plans[1]
 end
 
 function InGameMenuCRFrame:onGuiSetupFinished()
@@ -172,6 +196,8 @@ function InGameMenuCRFrame:onFrameOpen()
     if self.visible and not self.isMapOverviewInitialized then
         self:setupMapOverview()
     end
+
+    self:loadPlannerState()
 
     local cropRotation = self.cropRotation
 
