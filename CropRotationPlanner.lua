@@ -27,25 +27,41 @@ function CropRotationPlanner:initialize()
     -- self:create("Plan A", 0)
 end
 
-function CropRotationPlanner:serialize(plan)
-    local crops = {}
-    for _, cropIndex in pairs(plan) do
-        if cropIndex > 0 then
-            table.insert(crops, g_fruitTypeManager:getFruitTypeByIndex(cropIndex).name)
-        else
-            if cropIndex == 0 then
-                table.insert(crops, "FALLOW")
-            end
+function CropRotationPlanner:serialize(crops)
+    local serialized = {}
+    if crops == nil then
+        return ""
+    end
+
+    local maxIndex = 0
+    for key, _ in pairs(crops) do
+        if type(key) == "number" and key > maxIndex then
+            maxIndex = key
         end
     end
-    return table.concat(crops, " ")
+
+    for i = 1, maxIndex do
+        local cropIndex = crops[i] or 0
+        if cropIndex > 0 then
+            local fruitType = g_fruitTypeManager:getFruitTypeByIndex(cropIndex)
+            if fruitType ~= nil then
+                table.insert(serialized, fruitType.name)
+            else
+                table.insert(serialized, "FALLOW")
+            end
+        else
+            table.insert(serialized, "FALLOW")
+        end
+    end
+
+    return table.concat(serialized, " ")
 end
 
 function CropRotationPlanner:saveToXMLFile(xmlFile, key)
-    self.crModule.log:debug("CropRotationPlanner:saveToXMLFile(): key="..key..")")
+    self.crModule.log:debug("CropRotationPlanner:saveToXMLFile(): key=" .. tostring(key))
 
     local plannerKey = key..".planner"
-    for i, plan in pairs(self.plans) do
+    for i, plan in ipairs(self.plans) do
         local planKey = string.format(plannerKey..".plan(%d)", i - 1)
         xmlFile:setString(planKey .. "#name", plan.name)
         xmlFile:setInt(planKey .. "#farmlandId", plan.farmlandId or 0)
@@ -55,8 +71,14 @@ end
 
 function CropRotationPlanner:deserialize(cropNames)
     local crops = {} -- cropIndices
-    for j, fruitName in pairs(cropNames) do
-        if fruitName == "FALLOW" then
+    if cropNames == nil then
+        return crops
+    end
+
+    for _, fruitName in ipairs(cropNames) do
+        if fruitName == "" then
+            -- ignore empty entries
+        elseif fruitName == "FALLOW" then
             table.insert(crops, 0)
         else
             local fruitDesc = g_fruitTypeManager:getFruitTypeByName(fruitName)
@@ -64,11 +86,12 @@ function CropRotationPlanner:deserialize(cropNames)
             if fruitDesc ~= nil then
                 table.insert(crops, fruitDesc.index)
             else
-                self.crModule.log:info("CropRotationPlanner:deserialize(): replace unknown fruit "..fruitName.."with FALLOW")
+                self.crModule.log:info("CropRotationPlanner:deserialize(): replace unknown fruit " .. tostring(fruitName) .. " with FALLOW")
                 table.insert(crops, 0)
             end
         end
     end
+
     return crops
 end
 

@@ -73,11 +73,11 @@ function CropRotation.new(customMt)
     -- self.isNewSavegame = true
 
     if CropRotation.EXPERIMENTAL.NEW_PLANNER then
-       self.inGameMenuExtension = InGameMenuExtension.new()
+        self.inGameMenuExtension = InGameMenuExtension.new()
+        self.planner = CropRotationPlanner:new(self) -- planner data storage
     end
 
     self.data = CropRotationData:new(self) -- static and dynamic crop data
-    self.planner = CropRotationPlanner:new(self) -- planner data storage
 
     -- Precision Farming hooks: either use real module or fallback stubs
     if g_modIsLoaded[CropRotation.PrecisionFarming] and FS22_precisionFarming ~= nil and FS22_precisionFarming.g_precisionFarming ~= nil then
@@ -102,7 +102,9 @@ function CropRotation:initialize()
     self:initCache()
 
     self.data:initialize()
-    self.planner:initialize()
+    if self.planner ~= nil then
+        self.planner:initialize()
+    end
 
     for i = 1, #self.valueMaps do
         self.valueMaps[i]:initialize(self)
@@ -343,7 +345,9 @@ end
 function CropRotation:loadFromItemsXML(xmlFile, key)
     self.log:debug("CropRotation:loadFromItemsXML(xmlFile="..tostring(xmlFile)..", key="..key.."): loading planner data")
 
-    self.planner:loadFromItemsXML(xmlFile, key)
+    if self.planner ~= nil then
+        self.planner:loadFromItemsXML(xmlFile, key)
+    end
 
     for i = #self.valueMaps, 1, -1 do
         self.valueMaps[i]:loadFromItemsXML(xmlFile, key)
@@ -364,7 +368,9 @@ end
 function CropRotation:saveToXMLFile(xmlFile, key, usedModNames)
     self.log:debug("CropRotation:saveToXMLFile(key="..key.."): save planner data")
 
-    self.planner:saveToXMLFile(xmlFile, key)
+    if self.planner ~= nil then
+        self.planner:saveToXMLFile(xmlFile, key)
+    end
 
     for i = 1, #self.valueMaps do
         self.valueMaps[i]:saveToXMLFile(xmlFile, key, usedModNames)
