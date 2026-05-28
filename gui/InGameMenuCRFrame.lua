@@ -129,18 +129,47 @@ function InGameMenuCRFrame:loadPlannerState()
         return
     end
 
-    self.currentPlannerPlans = plans
-    self.currentPlannerSelection = plans[1]
-    self.currentPlannerSelectionIndex = 1
+    self.currentPlannerPlans = {}
+    for _, plan in ipairs(plans) do
+        table.insert(self.currentPlannerPlans, plan)
+    end
+    if #self.currentPlannerPlans == 0 then
+        for _, plan in pairs(plans) do
+            table.insert(self.currentPlannerPlans, plan)
+        end
+    end
 
-    -- populate planner selector if available
+    local selectedFarmlandId = nil
+    if self.cropRotation.farmlandStatistics ~= nil then
+        selectedFarmlandId = self.cropRotation.farmlandStatistics:getSelectedFarmland()
+    end
+
+    local selectedPlan = nil
+    if selectedFarmlandId ~= nil then
+        selectedPlan = self.planner:select(selectedFarmlandId)
+    end
+
+    if selectedPlan ~= nil then
+        self.currentPlannerSelection = selectedPlan
+        self.currentPlannerSelectionIndex = 1
+        for i, plan in ipairs(self.currentPlannerPlans) do
+            if plan == selectedPlan then
+                self.currentPlannerSelectionIndex = i
+                break
+            end
+        end
+    else
+        self.currentPlannerSelection = self.currentPlannerPlans[1]
+        self.currentPlannerSelectionIndex = 1
+    end
+
     if self.plannerFarmlandSelector ~= nil then
         local names = {}
-        for i, p in pairs(plans) do
+        for i, p in ipairs(self.currentPlannerPlans) do
             table.insert(names, p.name or ("Plan " .. tostring(i)))
         end
         self.plannerFarmlandSelector:setTexts(names)
-        self.plannerFarmlandSelector:setState(1)
+        self.plannerFarmlandSelector:setState(self.currentPlannerSelectionIndex)
     end
 
     self:updatePlannerUI()
@@ -702,6 +731,7 @@ function InGameMenuCRFrame:onClickMap(element, worldX, worldZ)
     if farmlandId ~= nil and self.cropRotation.farmlandStatistics ~= nil then
         self.cropRotation.farmlandStatistics:onClickMapFarmland(farmlandId)
         self:updateFarmlandSelection()
+        self:onSelectFarmland(farmlandId)
     end
 end
 
@@ -832,6 +862,55 @@ function InGameMenuCRFrame:onClickPlannerSelector(state)
     end
 end
 
+function InGameMenuCRFrame:onSelectFarmland(farmlandId)
+    if self.planner == nil or farmlandId == nil then
+        return
+    end
+
+    local plan = self.planner:select(farmlandId)
+    if plan ~= nil then
+        self.currentPlannerSelection = plan
+        self.currentPlannerSelectionIndex = nil
+        if self.currentPlannerPlans ~= nil then
+            for i, existingPlan in ipairs(self.currentPlannerPlans) do
+                if existingPlan == plan then
+                    self.currentPlannerSelectionIndex = i
+                    break
+                end
+            end
+        end
+    else
+        local planName = g_i18n:getText("cropRotation_gui_planner_defaultPlanName")
+        if planName ~= nil and planName:find("%%") then
+            planName = string.format(planName, tostring(farmlandId))
+        end
+        planName = planName or "Plan"
+
+        self.currentPlannerSelection = {
+            name = planName,
+            farmlandId = farmlandId,
+            crops = {}
+        }
+        self.currentPlannerSelectionIndex = nil
+    end
+
+    if self.plannerFarmlandSelector ~= nil and self.currentPlannerSelectionIndex ~= nil then
+        self.plannerFarmlandSelector:setState(self.currentPlannerSelectionIndex)
+    end
+
+    self:updatePlannerUI()
+end
+
+function InGameMenuCRFrame:onChangeCropSlot(slotIndex, cropIndex)
+    if self.currentPlannerSelection == nil then
+        return
+    end
+
+    self.currentPlannerSelection.crops = self.currentPlannerSelection.crops or {}
+    self.currentPlannerSelection.crops[slotIndex] = cropIndex or 0
+    self:updatePlannerUI()
+end
+
 function InGameMenuCRFrame:onClickCropSlot(index)
     if self.currentPlannerSelection == nil then
         return
@@ -842,17 +921,12 @@ function InGameMenuCRFrame:onClickCropSlot(index)
 
     local numFruits = #g_fruitTypeManager:getFruitTypes()
     local cur = plan.crops[index] or 0
-
-    if cur >= numFruits then
-        cur = 0
-    else
-        cur = cur + 1
+    local nextCrop = 0
+    if cur < numFruits then
+        nextCrop = cur + 1
     end
 
-    plan.crops[index] = cur
-
-    -- update temp UI; not yet persisted until Save
-    self:updatePlannerUI()
+    self:onChangeCropSlot(index, nextCrop)
 end
 
 function InGameMenuCRFrame:onClickSavePlan()

@@ -112,7 +112,14 @@ end
 
 -- planId == farmlandId
 function CropRotationPlanner:create(planName, farmlandId, crops)
-    local idx = #self.plans + 1
+    local idx = self.farmlandMapping[farmlandId]
+    if idx ~= nil and self.plans[idx] ~= nil then
+        self.plans[idx].name = planName
+        self.plans[idx].crops = crops or {}
+        return farmlandId
+    end
+
+    idx = #self.plans + 1
     self.plans[idx] = {
         name = planName,
         farmlandId = farmlandId,
@@ -123,8 +130,19 @@ function CropRotationPlanner:create(planName, farmlandId, crops)
 end
 
 function CropRotationPlanner:delete(farmlandId)
-    self.plans[self.farmlandMapping[farmlandId]] = nil
+    local idx = self.farmlandMapping[farmlandId]
+    if idx == nil then
+        return self:fetch()
+    end
+
+    table.remove(self.plans, idx)
     self.farmlandMapping[farmlandId] = nil
+
+    self.farmlandMapping = {}
+    for i, plan in ipairs(self.plans) do
+        self.farmlandMapping[plan.farmlandId] = i
+    end
+
     return self:fetch()
 end
 
