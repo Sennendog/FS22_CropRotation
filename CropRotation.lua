@@ -10,7 +10,7 @@ CropRotation = {
     PrecisionFarming = "FS22_precisionFarming",
     DEBUG = false,
     EXPERIMENTAL = {
-        NEW_PLANNER = false
+        NEW_PLANNER = true
     },
     ROOT_CROP_NAMES = {
         POTATO = true, BEETROOT = true, CARROT = true, PARSNIP = true
